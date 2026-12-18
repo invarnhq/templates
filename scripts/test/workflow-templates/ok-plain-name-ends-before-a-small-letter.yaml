@@ -1,0 +1,17 @@
+# folder: android/sample-check
+# expect: ok
+# A plain name ends at the first character that is not a capital letter, digit or underscore: this reads MODULE, then app.
+apiVersion: invarn/v1
+kind: workflow
+slug: sample-check
+version: 1.0.0
+platform: android
+purpose: pull-requests
+name: "Sample check"
+description: "Builds the app."
+steps:
+  - kind: gradle-build
+    title: Build the app
+    inputs:
+      gradle_task: ":$MODULEapp:assembleDebug"
+    filled_by_scanner: [MODULE]
