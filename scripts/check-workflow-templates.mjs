@@ -307,24 +307,55 @@ export function checkWorkflowTemplate(text, { platform, slug, releasePageStepAcc
 }
 
 /**
- * A variable read through braces, `${NAME}`: a capital letter or underscore, then capital letters, digits and
- * underscores. A template reads a variable as `$NAME`, never `${NAME}`. An earlier step's output (`${{ … }}`) and a
- * lower-case `${name}` do not match.
+ * A variable's name as the build tool reads it: a capital letter or underscore, then capital letters, digits and
+ * underscores. A plain `$NAME` ends at the first character that is not one of those, so `:$MODULEapp:x` reads `MODULE`
+ * followed by the text `app`, and `bundle$FLAVORRelease` reads `FLAVORR`.
  */
-export const BRACED_REFERENCE = /\$\{[A-Z_][A-Z0-9_]*\}/
+const NAME = '[A-Z_][A-Z0-9_]*'
+
+/**
+ * A variable read through braces, `${NAME}`. A template reads a variable as `$NAME`, never `${NAME}`. An earlier step's
+ * output (`${{ … }}`) and a lower-case `${name}` do not match.
+ */
+export const BRACED_REFERENCE = new RegExp(`\\$\\{${NAME}\\}`)
+
+const REFERENCE_FORMS = {
+  plain: new RegExp(`\\$(${NAME})`, 'g'),
+  braced: new RegExp(`\\$\\{(${NAME})\\}`, 'g'),
+}
+
+/**
+ * Every variable a text reads in one form (`plain`: `$NAME`, `braced`: `${NAME}`), in order, as `{ ref, name, index }`.
+ * The one place this checker takes a variable's name out of a step input.
+ */
+export function references(text, form) {
+  return [...text.matchAll(REFERENCE_FORMS[form])].map((m) => ({ ref: m[0], name: m[1], index: m.index }))
+}
 
 /** Where a step's inputs, at any depth, read a variable through braces, or null. */
 function bracedReference(inputs) {
   for (const [input, value] of Object.entries(inputs)) {
     for (const text of strings(value)) {
-      const m = text.match(BRACED_REFERENCE)
-      if (m) {
-        const plain = `$${m[0].slice(2, -1)}`
-        return `inputs.${input} reads ${m[0]}; write ${plain} without braces. A name ends at the first character that is not a capital letter, digit or underscore, so ${plain} must stand where a name can end`
+      const [first] = references(text, 'braced')
+      if (first) {
+        const plain = `$${first.name}`
+        return `inputs.${input} reads ${first.ref}; write ${plain} without braces. A name ends at the first character that is not a capital letter, digit or underscore, so ${plain} must stand where a name can end`
       }
     }
   }
   return null
+}
+
+/** The text with every plain `$NAME` the step marks `filled_by_scanner` taken out. */
+function withoutMarkedNames(text, filledByScanner) {
+  let out = ''
+  let at = 0
+  for (const r of references(text, 'plain')) {
+    if (!filledByScanner.includes(r.name)) continue
+    out += text.slice(at, r.index)
+    at = r.index + r.ref.length
+  }
+  return out + text.slice(at)
 }
 
 /** Why a step's inputs are open-ended, or null. */
@@ -341,9 +372,10 @@ function openInput(kind, inputs, filledByScanner) {
     }
     if (TASK_INPUTS.includes(input)) {
       for (const text of strings(value)) {
-        // Drop the variables the step marks filled_by_scanner; any `$` left is something else read at build time.
-        const rest = text.replace(/\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?/g, (ref, name) => (filledByScanner.includes(name) ? '' : ref))
-        const free = rest.match(/\$(\{\{[^}]*\}\}|\{?[A-Za-z_][A-Za-z0-9_]*\}?|.?)/)
+        // Drop the variables the step marks filled_by_scanner, each read as the build tool reads it; any `$` left is
+        // something else read at build time.
+        const rest = withoutMarkedNames(text, filledByScanner)
+        const free = rest.match(/\$(\{\{[^}]*\}\}|\{[A-Za-z_][A-Za-z0-9_]*\}|[A-Z_][A-Z0-9_]*|[A-Za-z_][A-Za-z0-9_]*|.?)/)
         if (free) {
           return {
             reason: 'FREE_TASK_OR_SCHEME',
