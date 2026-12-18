@@ -47,6 +47,7 @@ test('every refusal Invarn names, that this checker mirrors, has a failing case'
     'MISSING_PURPOSE',
     'UNKNOWN_PURPOSE',
     'TEAM_WORKFLOW_NAME',
+    'RELEASE_PAGE_STEP',
     'SCRIPT_STEP',
     'ANY_LANE_STEP',
     'APP_STORE_OPTIONS',
