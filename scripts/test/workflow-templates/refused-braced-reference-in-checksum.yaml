@@ -1,0 +1,19 @@
+# folder: android/sample-check
+# expect: BRACED_REFERENCE
+apiVersion: invarn/v1
+kind: workflow
+slug: sample-check
+version: 1.0.0
+platform: android
+purpose: pull-requests
+name: "Sample check"
+description: "Builds the debug app and runs its unit tests."
+steps:
+  - kind: cache-pull
+    title: Restore the build cache
+    inputs:
+      cache_key: gradle-{{checksum "${PROJECT_LOCATION}/build.gradle"}}
+      cache_paths: [.gradle]
+  - kind: gradle-build
+    inputs:
+      gradle_task: ":app:assembleDebug"

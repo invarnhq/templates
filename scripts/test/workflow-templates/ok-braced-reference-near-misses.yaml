@@ -1,0 +1,28 @@
+# folder: android/sample-check
+# expect: ok
+apiVersion: invarn/v1
+kind: workflow
+slug: sample-check
+version: 1.0.0
+platform: android
+purpose: pull-requests
+name: "Sample check"
+description: "Builds the debug app and runs its unit tests."
+steps:
+  - kind: set-java-version
+    inputs:
+      java_version: $JAVA_VERSION
+    filled_by_scanner: [JAVA_VERSION]
+  - kind: cache-pull
+    inputs:
+      cache_key: gradle-{{checksum "gradle/wrapper/gradle-wrapper.properties"}}
+      cache_paths:
+        - .gradle
+        - "out/${{ steps.prepare.outputs.folder }}"
+        - "out/${lower}/x"
+        - "out/$PROJECT_LOCATION/x"
+  - kind: gradle-build
+    inputs:
+      gradle_task: ":$MODULE:assembleDebug"
+      project_location: $PROJECT_LOCATION
+    filled_by_scanner: [MODULE, PROJECT_LOCATION]

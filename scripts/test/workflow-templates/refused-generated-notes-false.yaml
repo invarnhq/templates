@@ -1,0 +1,21 @@
+# folder: android/sample-release
+# expect: GENERATED_NOTES
+# release page step: accepted
+apiVersion: invarn/v1
+kind: workflow
+slug: sample-release
+version: 1.0.0
+platform: android
+purpose: release
+name: "Sample release"
+description: "Builds a signed release and publishes its release page."
+steps:
+  - kind: android-build
+    inputs:
+      variant: release
+    signing: release
+  - kind: github-release
+    title: Publish the release page
+    skipped_until_set: [GITHUB_TOKEN]
+    inputs:
+      generate_notes: false

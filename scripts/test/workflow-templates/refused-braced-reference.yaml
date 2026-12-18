@@ -1,0 +1,17 @@
+# folder: android/sample-check
+# expect: BRACED_REFERENCE
+apiVersion: invarn/v1
+kind: workflow
+slug: sample-check
+version: 1.0.0
+platform: android
+purpose: pull-requests
+name: "Sample check"
+description: "Builds the debug app and runs its unit tests."
+steps:
+  - kind: gradle-build
+    title: Build the debug app
+    inputs:
+      gradle_task: ":app:assembleDebug"
+      project_location: ${PROJECT_LOCATION}
+    filled_by_scanner: [PROJECT_LOCATION]

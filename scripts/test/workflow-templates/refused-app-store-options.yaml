@@ -12,7 +12,7 @@ steps:
   - kind: certificate-installer
   - kind: xcode-archive
     inputs:
-      scheme: "${IOS_SCHEME}"
+      scheme: "$IOS_SCHEME"
     filled_by_scanner: [IOS_SCHEME]
   - kind: app-store-deploy
     inputs:

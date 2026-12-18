@@ -81,6 +81,10 @@ Those nine top-level fields, all required, and no others. A step may also have:
 - `filled_by_scanner: [NAME, ...]`: variables Invarn fills in for each project when it is set up. Only the names Invarn fills for the template's platform may be listed (see `FILLED_BY_SCANNER` in `scripts/check-workflow-templates.mjs`).
 - `signing: release`: on a `gradle-build` or `android-build` step only, for a signed release that goes to no store. A template that uploads to a store is signed for it by its upload step.
 
+**Reading a variable.** An input reads a variable as `$NAME`, never `${NAME}`. A plain name ends at the first character that is not a capital letter, digit or underscore, so `$NAME` must stand where a name can end: `:$MODULE:assembleDebug` reads `MODULE`, but `bundle$BUILD_TYPERelease` reads `BUILD_TYPER`. A value that must run straight into a capital letter, digit or underscore cannot be written; the variable must hold the whole value. There is no escape syntax. An earlier step's output, `${{ ... }}`, is not a variable and is not affected.
+
+**The release page step.** The `github-release` step is not accepted in workflow templates for now. A template that holds it is refused until further notice.
+
 **What is fixed.** Which steps, in which order, what each is skipped until, and whether it signs never change once a version is released. A later version may correct titles, inputs and needs. A different list of steps is a new template under a new slug.
 
 **What is refused** (by name, as Invarn reports it):
@@ -93,7 +97,10 @@ Those nine top-level fields, all required, and no others. A step may also have:
 | `TEAM_WORKFLOW_NAME` | The slug is the name of a project's own workflow (`primary`, `debug`, `install`, `store`, `install-android`, `store-android`, `install-ios`, `store-ios`). |
 | `MISSING_PURPOSE`, `UNKNOWN_PURPOSE` | No purpose, or not one of the five. |
 | `SCRIPT_STEP`, `ANY_LANE_STEP` | The general `script` step, or the `fastlane` step that runs any lane. Named steps only. |
+| `RELEASE_PAGE_STEP` | The template holds the release page step (`github-release`), which is not accepted for now. Checked over the whole step list before any step's own checks. |
+| `BRACED_REFERENCE` | Any input, at any depth, reads a variable through braces (`${NAME}`). Write `$NAME`. Checked before the other input rules. |
 | `APP_STORE_OPTIONS` | The App Store upload step's `options` input is set, to anything. |
+| `GENERATED_NOTES` | The release page step's `generate_notes` input is set, to anything: a workflow template never has release notes generated from commits. |
 | `FREE_ARGUMENTS_INPUT` | A free arguments input is set (`gradle_options`, `arguments`, `carthage_options`, `additional_build_params`, `ios_additional_params`, `android_additional_params`, `additional_params`, `xcodebuild_options`). |
 | `FREE_TASK_OR_SCHEME` | A `gradle_task` or `scheme` reads anything other than a variable the step lists under `filled_by_scanner`. |
 | `NOT_FILLED_BY_SCANNER` | `filled_by_scanner` lists a name Invarn does not fill for the platform. |

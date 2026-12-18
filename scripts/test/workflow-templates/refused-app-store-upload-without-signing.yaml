@@ -11,7 +11,7 @@ description: "Archives the app and uploads it to App Store Connect."
 steps:
   - kind: xcode-archive
     inputs:
-      scheme: "${IOS_SCHEME}"
+      scheme: "$IOS_SCHEME"
     filled_by_scanner: [IOS_SCHEME]
   - kind: app-store-deploy
     inputs:

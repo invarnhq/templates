@@ -1,0 +1,17 @@
+# folder: android/sample-check
+# expect: ok
+# Reads BUILD_TYPE, then release.
+apiVersion: invarn/v1
+kind: workflow
+slug: sample-check
+version: 1.0.0
+platform: android
+purpose: pull-requests
+name: "Sample check"
+description: "Builds the app."
+steps:
+  - kind: gradle-build
+    title: Build the app
+    inputs:
+      gradle_task: "bundle$BUILD_TYPErelease"
+    filled_by_scanner: [BUILD_TYPE]

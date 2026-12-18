@@ -4,6 +4,8 @@
  * Each file in workflow-templates/ starts with two comment lines:
  *   # folder: <platform>/<slug>    the folders the file is checked as sitting in
  *   # expect: ok | <REASON>        what the checker must answer
+ * and may add a third:
+ *   # release page step: accepted   read as if the release page step were accepted, to test the rules on that step
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -21,9 +23,10 @@ for (const name of fs.readdirSync(cases).filter((n) => n.endsWith('.yaml')).sort
   const text = fs.readFileSync(path.join(cases, name), 'utf8')
   const folder = text.match(/^# folder: ([^/\s]+)\/(\S+)$/m)
   const expect = text.match(/^# expect: (\S+)$/m)
+  const releasePageStepAccepted = /^# release page step: accepted$/m.test(text)
   test(`${name} → ${expect?.[1]}`, () => {
     assert.ok(folder && expect, `${name} must start with # folder: and # expect: lines`)
-    const result = checkWorkflowTemplate(text, { platform: folder[1], slug: folder[2] })
+    const result = checkWorkflowTemplate(text, { platform: folder[1], slug: folder[2], releasePageStepAccepted })
     if (expect[1] === 'ok') assert.equal(result.ok, true, result.ok ? '' : `${result.reason}: ${result.detail}`)
     else assert.equal(result.ok ? 'ok' : result.reason, expect[1], result.ok ? '' : result.detail)
   })
@@ -44,11 +47,14 @@ test('every refusal Invarn names, that this checker mirrors, has a failing case'
     'MISSING_PURPOSE',
     'UNKNOWN_PURPOSE',
     'TEAM_WORKFLOW_NAME',
+    'RELEASE_PAGE_STEP',
     'SCRIPT_STEP',
     'ANY_LANE_STEP',
     'APP_STORE_OPTIONS',
+    'GENERATED_NOTES',
     'FREE_ARGUMENTS_INPUT',
     'FREE_TASK_OR_SCHEME',
+    'BRACED_REFERENCE',
     'NOT_FILLED_BY_SCANNER',
     'UNKNOWN_SIGNING',
     'SIGNING_NOT_ON_A_BUILD_STEP',

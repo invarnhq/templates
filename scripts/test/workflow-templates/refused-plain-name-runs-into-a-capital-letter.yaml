@@ -1,0 +1,17 @@
+# folder: android/sample-check
+# expect: FREE_TASK_OR_SCHEME
+# Reads BUILD_TYPER, which the step does not mark, never the marked BUILD_TYPE.
+apiVersion: invarn/v1
+kind: workflow
+slug: sample-check
+version: 1.0.0
+platform: android
+purpose: pull-requests
+name: "Sample check"
+description: "Builds the app."
+steps:
+  - kind: gradle-build
+    title: Build the app
+    inputs:
+      gradle_task: "bundle$BUILD_TYPERelease"
+    filled_by_scanner: [BUILD_TYPE]

@@ -31,6 +31,10 @@
  *     a byte-identical snapshot in `versions/`, because Invarn reads only the
  *     snapshot, at the tagged commit.
  *
+ * One rule is a standing decision rather than a rule of the file's shape:
+ *   - RELEASE_PAGE_STEP: the release page step (`github-release`) is not accepted in workflow templates until further
+ *     notice. Invarn lifts it on its side when the step is accepted; here the repository's owner removes it by hand.
+ *
  * Usage: node scripts/check-workflow-templates.mjs [repository root]
  * Needs js-yaml 4 (`npm install --no-save js-yaml@4`).
  */
@@ -108,6 +112,13 @@ const APP_STORE_OPTIONS = 'options'
 const GOOGLE_PLAY_UPLOAD = 'google-play-deploy'
 const STORE_UPLOADS = [APP_STORE_UPLOAD, GOOGLE_PLAY_UPLOAD]
 
+/**
+ * The release page step, and its input that has release notes generated from commits, which a template never sets.
+ * The step itself is not accepted in workflow templates until further notice (RELEASE_PAGE_STEP).
+ */
+const RELEASE_PAGE_STEP = 'github-release'
+const GENERATED_NOTES_INPUT = 'generate_notes'
+
 /** Inputs that pass any flags straight to the tool underneath. A template never sets one, to anything. */
 export const FREE_ARGUMENT_INPUTS = [
   'gradle_options',
@@ -169,9 +180,11 @@ function strings(value) {
 
 /**
  * Check one workflow template file. `platform` and `slug` are its folders (`workflows/<platform>/<slug>/`).
+ * `releasePageStepAccepted` reads the file as if the release page step were accepted (this checker's own tests use it
+ * to check the rules on that step; the repository's check never passes it).
  * Answers `{ ok: true, template }` or `{ ok: false, reason, detail }` with the first rule it breaks.
  */
-export function checkWorkflowTemplate(text, { platform, slug }) {
+export function checkWorkflowTemplate(text, { platform, slug, releasePageStepAccepted = false }) {
   const refuse = (reason, detail) => ({ ok: false, reason, detail })
 
   let body
@@ -209,6 +222,15 @@ export function checkWorkflowTemplate(text, { platform, slug }) {
   }
   if (!Array.isArray(body.steps) || body.steps.length === 0) return refuse('PARSE_ERROR', 'steps must be a list of at least one step')
 
+  // Checked over the whole step list, before any step's own checks, so it is the reason given.
+  // The repository's owner removes this rule by hand when the release page step is accepted again.
+  if (!releasePageStepAccepted) {
+    const i = body.steps.findIndex((s) => isMap(s) && s.kind === RELEASE_PAGE_STEP)
+    if (i >= 0) {
+      return refuse('RELEASE_PAGE_STEP', `steps[${i}] is the release page step (${RELEASE_PAGE_STEP}); it is not accepted in workflow templates until further notice`)
+    }
+  }
+
   const fillable = FILLED_BY_SCANNER[body.platform] ?? []
   const steps = []
   for (const [i, raw] of body.steps.entries()) {
@@ -245,6 +267,8 @@ export function checkWorkflowTemplate(text, { platform, slug }) {
       )
     }
     const inputs = raw.inputs ?? {}
+    const braced = bracedReference(inputs)
+    if (braced) return refuse('BRACED_REFERENCE', `${at}.${braced}`)
     const open = openInput(raw.kind, inputs, filledByScanner)
     if (open) return refuse(open.reason, `${at}.${open.detail}`)
     if (raw.signing !== undefined && !SIGNINGS.includes(raw.signing)) {
@@ -282,20 +306,76 @@ export function checkWorkflowTemplate(text, { platform, slug }) {
   return { ok: true, template: { slug, platform: body.platform, purpose: body.purpose, version: body.version, steps } }
 }
 
+/**
+ * A variable's name as the build tool reads it: a capital letter or underscore, then capital letters, digits and
+ * underscores. A plain `$NAME` ends at the first character that is not one of those, so `:$MODULEapp:x` reads `MODULE`
+ * followed by the text `app`, and `bundle$FLAVORRelease` reads `FLAVORR`.
+ */
+const NAME = '[A-Z_][A-Z0-9_]*'
+
+/**
+ * A variable read through braces, `${NAME}`. A template reads a variable as `$NAME`, never `${NAME}`. An earlier step's
+ * output (`${{ … }}`) and a lower-case `${name}` do not match.
+ */
+export const BRACED_REFERENCE = new RegExp(`\\$\\{${NAME}\\}`)
+
+const REFERENCE_FORMS = {
+  plain: new RegExp(`\\$(${NAME})`, 'g'),
+  braced: new RegExp(`\\$\\{(${NAME})\\}`, 'g'),
+}
+
+/**
+ * Every variable a text reads in one form (`plain`: `$NAME`, `braced`: `${NAME}`), in order, as `{ ref, name, index }`.
+ * The one place this checker takes a variable's name out of a step input.
+ */
+export function references(text, form) {
+  return [...text.matchAll(REFERENCE_FORMS[form])].map((m) => ({ ref: m[0], name: m[1], index: m.index }))
+}
+
+/** Where a step's inputs, at any depth, read a variable through braces, or null. */
+function bracedReference(inputs) {
+  for (const [input, value] of Object.entries(inputs)) {
+    for (const text of strings(value)) {
+      const [first] = references(text, 'braced')
+      if (first) {
+        const plain = `$${first.name}`
+        return `inputs.${input} reads ${first.ref}; write ${plain} without braces. A name ends at the first character that is not a capital letter, digit or underscore, so ${plain} must stand where a name can end`
+      }
+    }
+  }
+  return null
+}
+
+/** The text with every plain `$NAME` the step marks `filled_by_scanner` taken out. */
+function withoutMarkedNames(text, filledByScanner) {
+  let out = ''
+  let at = 0
+  for (const r of references(text, 'plain')) {
+    if (!filledByScanner.includes(r.name)) continue
+    out += text.slice(at, r.index)
+    at = r.index + r.ref.length
+  }
+  return out + text.slice(at)
+}
+
 /** Why a step's inputs are open-ended, or null. */
 function openInput(kind, inputs, filledByScanner) {
   for (const [input, value] of Object.entries(inputs)) {
     if (kind === APP_STORE_UPLOAD && input === APP_STORE_OPTIONS) {
       return { reason: 'APP_STORE_OPTIONS', detail: `inputs.${input} is set; a workflow template never sets the App Store upload step's options` }
     }
+    if (kind === RELEASE_PAGE_STEP && input === GENERATED_NOTES_INPUT) {
+      return { reason: 'GENERATED_NOTES', detail: `inputs.${input} is set; a workflow template never has release notes generated from commits` }
+    }
     if (FREE_ARGUMENT_INPUTS.includes(input)) {
       return { reason: 'FREE_ARGUMENTS_INPUT', detail: `inputs.${input} is set; a workflow template never sets a free arguments input` }
     }
     if (TASK_INPUTS.includes(input)) {
       for (const text of strings(value)) {
-        // Drop the variables the step marks filled_by_scanner; any `$` left is something else read at build time.
-        const rest = text.replace(/\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?/g, (ref, name) => (filledByScanner.includes(name) ? '' : ref))
-        const free = rest.match(/\$(\{\{[^}]*\}\}|\{?[A-Za-z_][A-Za-z0-9_]*\}?|.?)/)
+        // Drop the variables the step marks filled_by_scanner, each read as the build tool reads it; any `$` left is
+        // something else read at build time.
+        const rest = withoutMarkedNames(text, filledByScanner)
+        const free = rest.match(/\$(\{\{[^}]*\}\}|\{[A-Za-z_][A-Za-z0-9_]*\}|[A-Z_][A-Z0-9_]*|[A-Za-z_][A-Za-z0-9_]*|.?)/)
         if (free) {
           return {
             reason: 'FREE_TASK_OR_SCHEME',
