@@ -4,14 +4,18 @@ on:
   pull_request:
     paths:
       - 'templates/**'
+      - 'workflows/**'
       - 'fixtures/**'
+      - 'scripts/**'
       - 'SCHEMA.md'
       - '.github/workflows/validate.yml'
   push:
     branches: [main]
     paths:
       - 'templates/**'
+      - 'workflows/**'
       - 'fixtures/**'
+      - 'scripts/**'
       - 'SCHEMA.md'
 
 jobs:
@@ -168,6 +172,25 @@ jobs:
           }
           console.log(`\nAll ${files.length} template(s) valid.`);
           JS
+
+  workflow-templates:
+    name: Workflow template validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install validators
+        run: npm install --no-save js-yaml@4
+
+      - name: Test the workflow template checker
+        run: node --test scripts/test/check-workflow-templates.test.mjs
+
+      - name: Validate every workflow template
+        run: node scripts/check-workflow-templates.mjs
 
   # Cross-repo fixture-existence validation (against the standalone
   # invarnhq/fixture-* repos) is a follow-up — see fixtures/README.md
