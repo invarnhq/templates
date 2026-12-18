@@ -245,6 +245,8 @@ export function checkWorkflowTemplate(text, { platform, slug }) {
       )
     }
     const inputs = raw.inputs ?? {}
+    const braced = bracedReference(inputs)
+    if (braced) return refuse('BRACED_REFERENCE', `${at}.${braced}`)
     const open = openInput(raw.kind, inputs, filledByScanner)
     if (open) return refuse(open.reason, `${at}.${open.detail}`)
     if (raw.signing !== undefined && !SIGNINGS.includes(raw.signing)) {
@@ -280,6 +282,27 @@ export function checkWorkflowTemplate(text, { platform, slug }) {
   }
 
   return { ok: true, template: { slug, platform: body.platform, purpose: body.purpose, version: body.version, steps } }
+}
+
+/**
+ * A variable read through braces, `${NAME}`: a capital letter or underscore, then capital letters, digits and
+ * underscores. A template reads a variable as `$NAME`, never `${NAME}`. An earlier step's output (`${{ … }}`) and a
+ * lower-case `${name}` do not match.
+ */
+export const BRACED_REFERENCE = /\$\{[A-Z_][A-Z0-9_]*\}/
+
+/** Where a step's inputs, at any depth, read a variable through braces, or null. */
+function bracedReference(inputs) {
+  for (const [input, value] of Object.entries(inputs)) {
+    for (const text of strings(value)) {
+      const m = text.match(BRACED_REFERENCE)
+      if (m) {
+        const plain = `$${m[0].slice(2, -1)}`
+        return `inputs.${input} reads ${m[0]}; write ${plain} without braces. A name ends at the first character that is not a capital letter, digit or underscore, so ${plain} must stand where a name can end`
+      }
+    }
+  }
+  return null
 }
 
 /** Why a step's inputs are open-ended, or null. */
