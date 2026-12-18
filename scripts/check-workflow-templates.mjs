@@ -31,6 +31,10 @@
  *     a byte-identical snapshot in `versions/`, because Invarn reads only the
  *     snapshot, at the tagged commit.
  *
+ * One rule is a standing decision rather than a rule of the file's shape:
+ *   - RELEASE_PAGE_STEP: the release page step (`github-release`) is not accepted in workflow templates until further
+ *     notice. Invarn lifts it on its side when the step is accepted; here the repository's owner removes it by hand.
+ *
  * Usage: node scripts/check-workflow-templates.mjs [repository root]
  * Needs js-yaml 4 (`npm install --no-save js-yaml@4`).
  */
@@ -108,7 +112,10 @@ const APP_STORE_OPTIONS = 'options'
 const GOOGLE_PLAY_UPLOAD = 'google-play-deploy'
 const STORE_UPLOADS = [APP_STORE_UPLOAD, GOOGLE_PLAY_UPLOAD]
 
-/** The release page step, and its input that has release notes generated from commits, which a template never sets. */
+/**
+ * The release page step, and its input that has release notes generated from commits, which a template never sets.
+ * The step itself is not accepted in workflow templates until further notice (RELEASE_PAGE_STEP).
+ */
 const RELEASE_PAGE_STEP = 'github-release'
 const GENERATED_NOTES_INPUT = 'generate_notes'
 
@@ -173,9 +180,11 @@ function strings(value) {
 
 /**
  * Check one workflow template file. `platform` and `slug` are its folders (`workflows/<platform>/<slug>/`).
+ * `releasePageStepAccepted` reads the file as if the release page step were accepted (this checker's own tests use it
+ * to check the rules on that step; the repository's check never passes it).
  * Answers `{ ok: true, template }` or `{ ok: false, reason, detail }` with the first rule it breaks.
  */
-export function checkWorkflowTemplate(text, { platform, slug }) {
+export function checkWorkflowTemplate(text, { platform, slug, releasePageStepAccepted = false }) {
   const refuse = (reason, detail) => ({ ok: false, reason, detail })
 
   let body
@@ -212,6 +221,15 @@ export function checkWorkflowTemplate(text, { platform, slug }) {
     return refuse('UNKNOWN_PURPOSE', `purpose is ${JSON.stringify(body.purpose)}; it must be one of ${PURPOSES.join(', ')}`)
   }
   if (!Array.isArray(body.steps) || body.steps.length === 0) return refuse('PARSE_ERROR', 'steps must be a list of at least one step')
+
+  // Checked over the whole step list, before any step's own checks, so it is the reason given.
+  // The repository's owner removes this rule by hand when the release page step is accepted again.
+  if (!releasePageStepAccepted) {
+    const i = body.steps.findIndex((s) => isMap(s) && s.kind === RELEASE_PAGE_STEP)
+    if (i >= 0) {
+      return refuse('RELEASE_PAGE_STEP', `steps[${i}] is the release page step (${RELEASE_PAGE_STEP}); it is not accepted in workflow templates until further notice`)
+    }
+  }
 
   const fillable = FILLED_BY_SCANNER[body.platform] ?? []
   const steps = []
