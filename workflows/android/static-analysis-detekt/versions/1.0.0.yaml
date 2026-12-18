@@ -1,0 +1,35 @@
+# static-analysis-detekt: runs the project's own Detekt check.
+#
+# Fits a project that applies the Detekt Gradle plugin and whose check is the
+# plain `detekt` task, run from the Gradle root. A project whose Detekt check
+# has another task name does not fit this template.
+#
+# Needs no secret and signs nothing. The Java version and the project folder
+# are the ones the project's own builds use.
+apiVersion: invarn/v1
+kind: workflow
+slug: static-analysis-detekt
+version: 1.0.0
+platform: android
+purpose: pull-requests
+name: "Static analysis with Detekt"
+description: "Runs the project's Detekt check. The build breaks when Detekt reports an issue."
+steps:
+  - kind: set-java-version
+    title: Set the Java version
+    inputs:
+      java_version: $JAVA_VERSION
+    filled_by_scanner: [JAVA_VERSION]
+  - kind: cache-pull
+    title: Restore the build cache
+    inputs:
+      cache_key: gradle-{{checksum "gradle/wrapper/gradle-wrapper.properties"}}
+      cache_paths:
+        - ~/.gradle/caches
+        - ~/.gradle/wrapper
+        - .gradle
+  - kind: detekt
+    title: Run Detekt
+    inputs:
+      project_location: $PROJECT_LOCATION
+    filled_by_scanner: [PROJECT_LOCATION]
