@@ -1,0 +1,20 @@
+# folder: ios/sample-testers
+# expect: APP_STORE_OPTIONS
+apiVersion: invarn/v1
+kind: workflow
+slug: sample-testers
+version: 1.0.0-rc.1
+platform: ios
+purpose: testers
+name: "Sample testers"
+description: "Archives the app and uploads it to App Store Connect."
+steps:
+  - kind: certificate-installer
+  - kind: xcode-archive
+    inputs:
+      scheme: "${IOS_SCHEME}"
+    filled_by_scanner: [IOS_SCHEME]
+  - kind: app-store-deploy
+    inputs:
+      submit_for_review: "no"
+      options: ""

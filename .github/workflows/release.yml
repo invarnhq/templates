@@ -4,14 +4,21 @@ name: release
 # Snapshots templates/<slug>/template.yaml into templates/<slug>/versions/<version>.yaml
 # and commits the snapshot to main. The cron sync in Invarn picks it up on its
 # next run.
+#
+# A workflow template is tagged `<platform>/<slug>@<version>` (e.g.
+# `android/static-analysis-detekt@1.0.0`). Invarn reads its snapshot at the
+# tagged commit, so the snapshot must already be in the tagged commit: for such
+# a tag this workflow only checks the tagged commit and never writes to main.
 on:
   push:
     tags:
       - '*@*'
+      - '*/*@*'
 
 jobs:
   archive:
     name: Archive versioned snapshot
+    if: ${{ !contains(github.ref_name, '/') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -42,8 +49,16 @@ jobs:
           slug="${{ steps.parse.outputs.slug }}"
           version="${{ steps.parse.outputs.version }}"
           src="templates/$slug/template.yaml"
+          if compgen -G "workflows/*/$slug/template.yaml" > /dev/null; then
+            echo "'$slug' is a workflow template: tag it <platform>/$slug@$version, not $slug@$version"
+            exit 1
+          fi
           if [ ! -f "$src" ]; then
             echo "Tag '$slug@$version' but $src does not exist"
+            exit 1
+          fi
+          if grep -qE '^kind:[[:space:]]*["'"'"']?workflow["'"'"']?[[:space:]]*(#.*)?$' "$src"; then
+            echo "$src is a workflow template: it belongs in workflows/<platform>/$slug/ with tag <platform>/$slug@$version"
             exit 1
           fi
           declared=$(grep -E '^version:' "$src" | head -1 | sed -E 's/^version:[[:space:]]*"?([0-9.]+)"?.*/\1/')
@@ -87,3 +102,71 @@ jobs:
           git add "templates/$slug/versions/$version.yaml"
           git commit -m "release: $slug@$version"
           git push origin HEAD:main
+
+  workflow:
+    name: Check workflow template release
+    if: ${{ contains(github.ref_name, '/') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Parse tag
+        id: parse
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          if [[ ! "$tag" =~ ^([a-z0-9][a-z0-9-]*)/([a-z0-9][a-z0-9-]*)@([0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?)$ ]]; then
+            echo "Tag '$tag' does not match <platform>/<slug>@<version>"
+            exit 1
+          fi
+          platform="${BASH_REMATCH[1]}"
+          slug="${BASH_REMATCH[2]}"
+          version="${BASH_REMATCH[3]}"
+          case "$platform" in
+            ios|android|kmm|react-native|flutter|expo) ;;
+            *) echo "Tag '$tag': '$platform' is not a platform (ios, android, kmm, react-native, flutter, expo)"; exit 1 ;;
+          esac
+          echo "platform=$platform" >> "$GITHUB_OUTPUT"
+          echo "slug=$slug" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Verify the tagged commit holds the template and its snapshot
+        run: |
+          set -euo pipefail
+          platform="${{ steps.parse.outputs.platform }}"
+          slug="${{ steps.parse.outputs.slug }}"
+          version="${{ steps.parse.outputs.version }}"
+          dir="workflows/$platform/$slug"
+          src="$dir/template.yaml"
+          snap="$dir/versions/$version.yaml"
+          if [ ! -f "$src" ]; then
+            echo "Tag '$platform/$slug@$version' but $src does not exist in the tagged commit"
+            exit 1
+          fi
+          declared=$(grep -E '^version:' "$src" | head -1 | sed -E 's/^version:[[:space:]]*["'"'"']?([0-9A-Za-z.-]+)["'"'"']?.*/\1/')
+          if [ "$declared" != "$version" ]; then
+            echo "Tag version $version does not match template.yaml's version $declared"
+            exit 1
+          fi
+          if [ ! -f "$snap" ]; then
+            echo "$snap does not exist in the tagged commit. Invarn reads the snapshot at the tagged commit: commit it, then tag again."
+            exit 1
+          fi
+          if ! cmp -s "$src" "$snap"; then
+            echo "$snap differs from $src in the tagged commit"
+            exit 1
+          fi
+          echo "$snap matches $src at the tagged commit."
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Validate the workflow templates at the tagged commit
+        run: |
+          npm install --no-save js-yaml@4
+          node scripts/check-workflow-templates.mjs

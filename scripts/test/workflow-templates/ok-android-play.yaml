@@ -1,0 +1,18 @@
+# folder: android/sample-play
+# expect: ok
+apiVersion: invarn/v1
+kind: workflow
+slug: sample-play
+version: 1.0.0
+platform: android
+purpose: store
+name: "Sample store upload"
+description: "Builds a release bundle and uploads it to Google Play."
+steps:
+  - kind: android-build-number
+    inputs:
+      source: google-play
+  - kind: android-build
+    inputs:
+      variant: release
+  - kind: google-play-deploy
