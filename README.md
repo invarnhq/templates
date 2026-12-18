@@ -7,7 +7,8 @@ This repo is the **source of truth** for the catalog. Invarn (`invarn.com`) sync
 ## Repo layout
 
 ```
-templates/             Template source files (latest HEAD per slug + versioned history)
+templates/             Protocol template source files (latest HEAD per slug + versioned history)
+workflows/             Workflow templates, one folder per platform (workflows/<platform>/<slug>/)
 fixtures/              Real CI fixtures used by the validation harness
 scripts/               Author-facing tooling (validate, lint, release helpers)
 .github/workflows/     CI: PR validation + tag releases
@@ -23,5 +24,6 @@ CONTRIBUTING.md        Authoring + review process
 
 - Catalog schema: [`SCHEMA.md`](SCHEMA.md)
 - Authoring guide: [`CONTRIBUTING.md`](CONTRIBUTING.md)
+- Workflow templates: [`CONTRIBUTING.md#workflow-templates`](CONTRIBUTING.md#workflow-templates); check them locally with `npm install --no-save js-yaml@4 && node scripts/check-workflow-templates.mjs`
 - Run validation locally: `node scripts/validate-template.mjs templates/<slug>/template.yaml`
 - Upstream design PRD: `.scratch/multi-agent-orchestration/curated-content-PRD.md` in the Invarn repo.
