@@ -25,5 +25,4 @@ CONTRIBUTING.md        Authoring + review process
 - Catalog schema: [`SCHEMA.md`](SCHEMA.md)
 - Authoring guide: [`CONTRIBUTING.md`](CONTRIBUTING.md)
 - Workflow templates: [`CONTRIBUTING.md#workflow-templates`](CONTRIBUTING.md#workflow-templates); check them locally with `npm install --no-save js-yaml@4 && node scripts/check-workflow-templates.mjs`
-- Run validation locally: `node scripts/validate-template.mjs templates/<slug>/template.yaml`
-- Upstream design PRD: `.scratch/multi-agent-orchestration/curated-content-PRD.md` in the Invarn repo.
+- Protocol templates: checked against the schema by the `Schema validation` job in [`.github/workflows/validate.yml`](.github/workflows/validate.yml) on every pull request; see [`CONTRIBUTING.md`](CONTRIBUTING.md) for the authoring steps.
