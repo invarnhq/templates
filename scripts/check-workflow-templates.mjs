@@ -108,6 +108,10 @@ const APP_STORE_OPTIONS = 'options'
 const GOOGLE_PLAY_UPLOAD = 'google-play-deploy'
 const STORE_UPLOADS = [APP_STORE_UPLOAD, GOOGLE_PLAY_UPLOAD]
 
+/** The release page step, and its input that has release notes generated from commits, which a template never sets. */
+const RELEASE_PAGE_STEP = 'github-release'
+const GENERATED_NOTES_INPUT = 'generate_notes'
+
 /** Inputs that pass any flags straight to the tool underneath. A template never sets one, to anything. */
 export const FREE_ARGUMENT_INPUTS = [
   'gradle_options',
@@ -310,6 +314,9 @@ function openInput(kind, inputs, filledByScanner) {
   for (const [input, value] of Object.entries(inputs)) {
     if (kind === APP_STORE_UPLOAD && input === APP_STORE_OPTIONS) {
       return { reason: 'APP_STORE_OPTIONS', detail: `inputs.${input} is set; a workflow template never sets the App Store upload step's options` }
+    }
+    if (kind === RELEASE_PAGE_STEP && input === GENERATED_NOTES_INPUT) {
+      return { reason: 'GENERATED_NOTES', detail: `inputs.${input} is set; a workflow template never has release notes generated from commits` }
     }
     if (FREE_ARGUMENT_INPUTS.includes(input)) {
       return { reason: 'FREE_ARGUMENTS_INPUT', detail: `inputs.${input} is set; a workflow template never sets a free arguments input` }
