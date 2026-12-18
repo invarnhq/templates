@@ -49,6 +49,7 @@ test('every refusal Invarn names, that this checker mirrors, has a failing case'
     'APP_STORE_OPTIONS',
     'FREE_ARGUMENTS_INPUT',
     'FREE_TASK_OR_SCHEME',
+    'BRACED_REFERENCE',
     'NOT_FILLED_BY_SCANNER',
     'UNKNOWN_SIGNING',
     'SIGNING_NOT_ON_A_BUILD_STEP',
