@@ -1,0 +1,28 @@
+# folder: android/sample-check
+# expect: SKIPPED_APP_BUILD
+apiVersion: invarn/v1
+kind: workflow
+slug: sample-check
+version: 1.0.0
+platform: android
+purpose: pull-requests
+name: "Sample check"
+description: "Builds the debug app and runs its unit tests."
+steps:
+  - kind: set-java-version
+    title: Set the Java version
+    inputs:
+      java_version: $JAVA_VERSION
+    filled_by_scanner: [JAVA_VERSION]
+  - kind: gradle-build
+    title: Build the debug app
+    inputs:
+      gradle_task: ":$MODULE:assembleDebug"
+      project_location: $PROJECT_LOCATION
+    filled_by_scanner: [MODULE, PROJECT_LOCATION]
+    skipped_until_set: [BUILD_IT]
+  - kind: android-unit-test
+    needs:
+      variables: [MODULE]
+  - kind: slack
+    skipped_until_set: [SLACK_WEBHOOK_URL]

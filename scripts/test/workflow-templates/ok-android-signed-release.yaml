@@ -1,0 +1,18 @@
+# folder: android/sample-signed-release
+# expect: ok
+apiVersion: invarn/v1
+kind: workflow
+slug: sample-signed-release
+version: 1.0.0
+platform: android
+purpose: release
+name: "Sample signed release"
+description: "Builds a signed release that goes to no store."
+steps:
+  - kind: android-build-number
+    inputs:
+      source: google-play
+  - kind: gradle-build
+    inputs:
+      gradle_task: bundleRelease
+    signing: release
