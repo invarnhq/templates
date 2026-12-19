@@ -6,6 +6,9 @@
 #
 # Needs no secret and signs nothing. The Java version and the project folder
 # are the ones the project's own builds use.
+#
+# The build cache is the one the project's own builds keep. It is saved after
+# Detekt only when none was restored, so a project with no cache yet gets one.
 apiVersion: invarn/v1
 kind: workflow
 slug: static-analysis-detekt
@@ -33,3 +36,12 @@ steps:
     inputs:
       project_location: $PROJECT_LOCATION
     filled_by_scanner: [PROJECT_LOCATION]
+  - kind: cache-push
+    title: Save the build cache
+    inputs:
+      cache_key: gradle-{{checksum "gradle/wrapper/gradle-wrapper.properties"}}
+      cache_paths:
+        - ~/.gradle/caches
+        - ~/.gradle/wrapper
+        - .gradle
+      skip_on_exact_hit: true
