@@ -74,7 +74,19 @@ steps:                              # at least one, run in this order
     filled_by_scanner: [PROJECT_LOCATION]
 ```
 
-Those nine top-level fields, all required, and no others. A step may also have:
+Those nine top-level fields, all required, and one optional field, `java`, and no others.
+
+`java` states which Java the template runs on, written beside `steps` with one or both bounds, each a whole Java major from 8 to 99:
+
+```yaml
+java:
+  max: 22        # the newest Java the template runs on
+  min: 17        # optional: the oldest
+```
+
+Leave it out when the template runs on any Java. A project's copy builds on the project's own Java when it is inside the range; otherwise on the newest Java the project can build on that is inside it. When none is, the template cannot be added to that project. A later version may change the range.
+
+A step may also have:
 
 - `needs: { variables: [...], secrets: [...] }`: what the step reads.
 - `skipped_until_set: [NAME, ...]`: the step is skipped, not broken, until each name is set. Never on a step that builds the app, and never on a store upload.
@@ -96,6 +108,7 @@ Those nine top-level fields, all required, and no others. A step may also have:
 | `WORKFLOW_OUTSIDE_PLATFORM_FOLDER` | A workflow template under `templates/`, or tagged `<slug>@<version>`. |
 | `TEAM_WORKFLOW_NAME` | The slug is the name of a project's own workflow (`primary`, `debug`, `install`, `store`, `install-android`, `store-android`, `install-ios`, `store-ios`). |
 | `MISSING_PURPOSE`, `UNKNOWN_PURPOSE` | No purpose, or not one of the five. |
+| `BAD_JAVA_RANGE` | `java` is not a map holding only `min` and/or `max`, states neither, a bound is not a whole number from 8 to 99, or `min` is above `max`. |
 | `SCRIPT_STEP`, `ANY_LANE_STEP` | The general `script` step, or the `fastlane` step that runs any lane. Named steps only. |
 | `RELEASE_PAGE_STEP` | The template holds the release page step (`github-release`), which is not accepted for now. Checked over the whole step list before any step's own checks. |
 | `BRACED_REFERENCE` | Any input, at any depth, reads a variable through braces (`${NAME}`). Write `$NAME`. Checked before the other input rules. |
