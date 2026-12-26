@@ -53,8 +53,12 @@ export const PLATFORMS = ['ios', 'android', 'kmm', 'react-native', 'flutter', 'e
 /** What a template is for. One per template. */
 export const PURPOSES = ['pull-requests', 'testers', 'store', 'release', 'health']
 
-/** The top-level fields a workflow template may have (all required). */
-export const TOP_LEVEL_FIELDS = ['apiVersion', 'kind', 'slug', 'version', 'platform', 'purpose', 'name', 'description', 'steps']
+/** The top-level fields a workflow template may have. All are required but `java`. */
+export const TOP_LEVEL_FIELDS = ['apiVersion', 'kind', 'slug', 'version', 'platform', 'purpose', 'name', 'description', 'java', 'steps']
+
+/** The oldest and newest Java major a template's `java` range may name. */
+export const OLDEST_JAVA = 8
+export const NEWEST_JAVA = 99
 
 /** The fields a step may have. Only `kind` is required. */
 export const STEP_FIELDS = ['kind', 'title', 'inputs', 'needs', 'skipped_until_set', 'filled_by_scanner', 'signing']
@@ -158,6 +162,38 @@ const IOS_SIGNING_NAMES =
 const isMap = (v) => !!v && typeof v === 'object' && !Array.isArray(v)
 const isText = (v) => typeof v === 'string' && v.trim().length > 0
 
+/**
+ * Read the optional `java` field: the Java majors the template runs on, written beside `steps` as
+ *
+ *     java:
+ *       max: 22        # the newest Java the template runs on
+ *       min: 17        # optional: the oldest
+ *
+ * Absent (or empty) is no range. Otherwise a map with only `min` and/or `max`, at least one of them, each a whole
+ * number from OLDEST_JAVA to NEWEST_JAVA, `min` not above `max`. Answers null when the field is fine, else what is wrong.
+ */
+function javaRangeProblem(value) {
+  if (value === undefined || value === null) return null
+  if (!isMap(value)) return `java is ${JSON.stringify(value)}; write a map with min and/or max (for example java: { max: 22 })`
+  const extra = Object.keys(value).filter((k) => k !== 'min' && k !== 'max')
+  if (extra.length > 0) return `java has field(s) it may not have: ${extra.join(', ')} (only min and max)`
+  const bound = (key) => {
+    const v = value[key]
+    if (v === undefined || v === null) return null
+    if (typeof v !== 'number' || !Number.isInteger(v) || v < OLDEST_JAVA || v > NEWEST_JAVA) {
+      return `java.${key} is ${JSON.stringify(v)}; it must be a whole Java major from ${OLDEST_JAVA} to ${NEWEST_JAVA}`
+    }
+    return v
+  }
+  const min = bound('min')
+  const max = bound('max')
+  if (typeof min === 'string') return min
+  if (typeof max === 'string') return max
+  if (min === null && max === null) return 'java states neither min nor max'
+  if (min !== null && max !== null && min > max) return `java.min (${min}) is above java.max (${max})`
+  return null
+}
+
 /** A list of env names; absent = empty; null when malformed. */
 function envNames(value) {
   if (value === undefined || value === null) return []
@@ -220,6 +256,8 @@ export function checkWorkflowTemplate(text, { platform, slug, releasePageStepAcc
   if (!PURPOSES.includes(body.purpose)) {
     return refuse('UNKNOWN_PURPOSE', `purpose is ${JSON.stringify(body.purpose)}; it must be one of ${PURPOSES.join(', ')}`)
   }
+  const javaProblem = javaRangeProblem(body.java)
+  if (javaProblem) return refuse('BAD_JAVA_RANGE', javaProblem)
   if (!Array.isArray(body.steps) || body.steps.length === 0) return refuse('PARSE_ERROR', 'steps must be a list of at least one step')
 
   // Checked over the whole step list, before any step's own checks, so it is the reason given.

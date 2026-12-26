@@ -46,6 +46,7 @@ test('every refusal Invarn names, that this checker mirrors, has a failing case'
     'PLATFORM_MISMATCH',
     'MISSING_PURPOSE',
     'UNKNOWN_PURPOSE',
+    'BAD_JAVA_RANGE',
     'TEAM_WORKFLOW_NAME',
     'RELEASE_PAGE_STEP',
     'SCRIPT_STEP',
