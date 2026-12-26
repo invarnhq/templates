@@ -4,19 +4,23 @@
 # plain `detekt` task, run from the Gradle root. A project whose Detekt check
 # has another task name does not fit this template.
 #
-# Needs no secret and signs nothing. The Java version and the project folder
-# are the ones the project's own builds use.
+# Needs no secret and signs nothing. The project folder is the one the
+# project's own builds use, and so is the Java, unless it is newer than 22:
+# Detekt 1.x runs on Java 22 or older, so the build then uses the newest Java
+# the project can build on that is 22 or older, where that is known.
 #
 # The build cache is the one the project's own builds keep. It is saved after
 # Detekt only when none was restored, so a project with no cache yet gets one.
 apiVersion: invarn/v1
 kind: workflow
 slug: static-analysis-detekt
-version: 1.0.0
+version: 1.0.1
 platform: android
 purpose: pull-requests
 name: "Static analysis with Detekt"
 description: "Runs the project's Detekt check. The build breaks when Detekt reports an issue."
+java:
+  max: 22
 steps:
   - kind: set-java-version
     title: Set the Java version
